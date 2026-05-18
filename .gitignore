@@ -1,0 +1,25 @@
+# 환경변수 (실제 값 - 올리지 않음)
+.env
+docker/.env
+docker/web/.env
+
+# colcon 빌드 산물
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.pyc
+f_e/
+
+# 백업/압축
+*.tar.gz
+*.bak
+*.backup.*
+docker.backup.*/
+web.backup.*/
+
+# 임시
+result.txt
+buffer/

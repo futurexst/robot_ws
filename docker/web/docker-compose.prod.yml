@@ -1,0 +1,76 @@
+# ═══════════════════════════════════════════════════════════════
+# Flask 관제 - 배포(prod) override
+#
+# 사용법:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# dev와의 차이:
+#   - 소스코드 마운트 X (이미지에 박힌 코드 사용)
+#   - Flask debug=False
+#   - gunicorn으로 실행 (멀티프로세스 WSGI 서버)
+#   - 자동 재시작 (호스트 부팅 시에도)
+#   - 로그 로테이션 (디스크 폭발 방지, Jetson eMMC 대비)
+# ═══════════════════════════════════════════════════════════════
+
+name: robot_ws
+
+services:
+  # ─────────────────────────────────────────────
+  # MariaDB - prod 안정성 강화
+  # ─────────────────────────────────────────────
+  db:
+    restart: always   # 컨테이너 죽으면 무조건 재시작
+    # 로그 로테이션 (10MB x 3개 = 최대 30MB)
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ─────────────────────────────────────────────
+  # Flask 관제 - gunicorn으로 실행
+  # ─────────────────────────────────────────────
+  web:
+    # ⚠ prod에서는 절대 볼륨 마운트 안 함 (이미지에 박힌 코드 사용)
+    # override.yml의 volumes 무력화: 빈 리스트로 덮어쓰기 불가하므로
+    # 별도 옵션은 없고, 그냥 volumes 자체를 안 적으면 override가 적용됨.
+    # → 단, override.yml의 volumes가 자동 병합되는 문제 회피 위해 명시:
+    volumes: []
+
+    # ─── prod 명령: gunicorn ───
+    # -w: 워커 프로세스 수 (.env의 GUNICORN_WORKERS, 기본 2)
+    # -t: 워커 타임아웃 (.env의 GUNICORN_TIMEOUT, 기본 120초)
+    # --threads 2: ROS 콜백/Flask 요청 동시 처리용
+    # --access-logfile -: 액세스 로그를 stdout으로 (docker logs로 보기 위함)
+    # --error-logfile -: 에러 로그도 stdout
+    # app:app = app.py 안의 'app' Flask 객체
+    command: >
+      gunicorn
+      -w ${GUNICORN_WORKERS:-2}
+      -t ${GUNICORN_TIMEOUT:-120}
+      --threads 2
+      -b ${FLASK_HOST:-0.0.0.0}:${FLASK_PORT:-5000}
+      --access-logfile -
+      --error-logfile -
+      --log-level info
+      app:app
+
+    # ─── prod 환경변수 강제 ───
+    environment:
+      FLASK_DEBUG: "0"
+      FLASK_ENV: "production"
+      PYTHONUNBUFFERED: "1"
+
+    # ─── 자동 재시작 ───
+    restart: always
+
+    # ─── 로그 로테이션 ───
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+    # ─── dev의 stdin_open/tty 무효화 ───
+    stdin_open: false
+    tty: false

@@ -1,0 +1,30 @@
+name: robot_ws
+
+services:
+  rc_robot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: rc_robot_pkg:jazzy
+    container_name: rc_robot_pkg
+
+    network_mode: host
+    ipc: host
+
+    environment:
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - ROS_DOMAIN_ID=0
+      - TZ=Asia/Seoul
+
+    volumes:
+      # rc_robot_pkg 소스 bind mount → 호스트 코드 수정 즉시 반영
+      - ~/robot_ws/src/rc_robot_pkg:/root/robot_ws/src/rc_robot_pkg:rw
+
+    # WSL2 usbipd로 연결된 웹캠 (V4L2)
+    devices:
+      - /dev/video0:/dev/video0
+
+    stdin_open: true
+    tty: true
+
+    command: ["ros2", "launch", "rc_robot_pkg", "robot_combined.launch.py"]

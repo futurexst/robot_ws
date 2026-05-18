@@ -1,0 +1,46 @@
+name: robot_ws
+
+services:
+  gazebo_sim:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: rc_gaze:jazzy-harmonic
+    container_name: rc_gaze_sim
+
+    # 호스트 네트워크: 호스트 web 대시보드가 컨테이너 토픽 그대로 받음
+    network_mode: host
+
+    # IPC 공유 (DDS shared memory 성능)
+    ipc: host
+
+    # NVIDIA GPU
+    runtime: nvidia
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, compute, utility, graphics]
+
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - ROS_DOMAIN_ID=0
+      - QT_QPA_PLATFORM=offscreen        # GUI 안 띄움
+      - GZ_PARTITION=rc_gaze
+
+    volumes:
+      # rc_gaze 패키지 bind mount → 호스트 코드 수정 즉시 반영
+      - ~/robot_ws/src/rc_gaze:/root/robot_ws/src/rc_gaze:rw
+      # build/install 결과물도 호스트에 남기고 싶으면 추가
+      # - ~/robot_ws/build:/root/robot_ws/build:rw
+      # - ~/robot_ws/install:/root/robot_ws/install:rw
+
+    stdin_open: true
+    tty: true
+
+    # 컨테이너 기동 시 launch 자동 실행하려면 아래 주석 해제
+    # command: ["ros2", "launch", "rc_gaze", "gazebo_lane.launch.py"]

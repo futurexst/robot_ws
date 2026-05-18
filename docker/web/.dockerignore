@@ -1,0 +1,69 @@
+# ─── Python 캐시/빌드물 ───
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ─── 가상환경 ───
+venv/
+.venv/
+env/
+ENV/
+
+# ─── 환경/시크릿 (절대 이미지에 박히면 안 됨) ───
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# ─── Git ───
+.git/
+.gitignore
+.gitattributes
+
+# ─── 에디터 ───
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ─── 로그/임시 ───
+*.log
+logs/
+tmp/
+temp/
+
+# ─── 도커 자체 (빌드 컨텍스트 줄이기) ───
+Dockerfile
+docker-compose*.yml
+.dockerignore
+README.docker.md
+README.md
+
+# ─── 노드 (혹시 프론트 빌드 도구 추가 시) ───
+node_modules/
+
+# ─── DB 덤프 ───
+*.sql
+*.dump
+
+# ─── ROS 빌드물 (혹시 web/ 안에 들어왔을 경우) ───
+build/
+install/
+log/
+
+# 백업파일
+*_bak.py
+*.bak
+*.backup

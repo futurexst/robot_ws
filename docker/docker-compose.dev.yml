@@ -1,0 +1,36 @@
+# ═══════════════════════════════════════════════════════════════
+# 통합 dev override
+#
+# 사용: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#       ./up-all.sh --unified
+#
+# ROS 서비스(gazebo, rc_robot, uros)는 이미 bind-mount + first-run build로
+# dev 친화적이므로 추가 override 불필요.
+# ═══════════════════════════════════════════════════════════════
+
+name: robot_ws
+
+services:
+
+  db:
+    # dev: 약한 비번 허용 (기본값과 동일, 명시적 선언)
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+
+  web:
+    # ── 소스 라이브 마운트 (호스트 코드 수정 즉시 반영) ──
+    volumes:
+      - ./web:/app
+      # __pycache__가 호스트로 새어나오지 않도록 익명 볼륨 처리
+      - /app/__pycache__
+
+    # ── dev: python3 app.py (Flask built-in 서버) ──
+    command: ["python3", "app.py"]
+
+    environment:
+      FLASK_DEBUG: "1"
+      FLASK_ENV: "development"
+      PYTHONUNBUFFERED: "1"
+
+    stdin_open: true
+    tty: true

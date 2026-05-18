@@ -1,0 +1,35 @@
+name: robot_ws
+
+services:
+  micro_ros_agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: micro_ros_agent:jazzy
+    container_name: micro_ros_agent
+
+    network_mode: host
+    ipc: host
+
+    environment:
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - ROS_DOMAIN_ID=0
+      - TZ=Asia/Seoul
+
+    volumes:
+      # 소스 bind mount (COLCON_IGNORE가 있는 uros/ 루트 제외, 하위 패키지만 개별 mount)
+      - ~/robot_ws/src/uros/micro-ROS-Agent:/root/uros_ws/src/micro-ROS-Agent:rw
+      - ~/robot_ws/src/uros/drive_base:/root/uros_ws/src/drive_base:rw
+      - ~/robot_ws/src/uros/micro_ros_msgs:/root/uros_ws/src/micro_ros_msgs:rw
+      # named volume으로 빌드 결과 영속 (C++ superbuild 재빌드 방지)
+      - uros_build:/root/uros_ws/build
+      - uros_install:/root/uros_ws/install
+      - uros_log:/root/uros_ws/log
+
+    stdin_open: true
+    tty: true
+
+volumes:
+  uros_build:
+  uros_install:
+  uros_log:

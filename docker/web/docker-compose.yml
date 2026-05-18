@@ -1,0 +1,70 @@
+# ═══════════════════════════════════════════════════════════════
+# Flask 관제 시스템 - 공통 base compose
+#
+# 이 파일은 dev/prod 모두의 base이며, 단독으론 거의 안 씀.
+# 실제 실행은 아래 두 가지 중 하나:
+#   dev  : docker compose up         (override.yml 자동 병합)
+#   prod : docker compose -f docker-compose.yml -f docker-compose.prod.yml up
+# ═══════════════════════════════════════════════════════════════
+
+name: robot_ws
+
+services:
+  # ─────────────────────────────────────────────
+  # MariaDB 11 (호환성: MySQL 드라이버 그대로 사용)
+  # ─────────────────────────────────────────────
+  db:
+    image: mariadb:11
+    container_name: wsl_mariadb
+    # WSL2 + Jetson 양쪽 모두 host network로 ESP32/ROS 접근
+    network_mode: host
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MARIADB_DATABASE:      ${MYSQL_DATABASE:-wsl_rdb}
+      MARIADB_USER:          ${MYSQL_USER:-wslmaster}
+      MARIADB_PASSWORD:      ${MYSQL_PASSWORD:-123}
+      TZ: Asia/Seoul
+    volumes:
+      # DB 데이터 영속 (컨테이너 삭제해도 살아있음)
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      # Flask가 DB 준비 전에 떠서 첫 연결 실패하는 걸 줄이기 위함.
+      # app.py에도 30회 재시도 안전망이 있음 (이중 안전망)
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────
+  # Flask 관제 (ROS 2 Jazzy 포함)
+  # ─────────────────────────────────────────────
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: wsl-control-web:latest
+    container_name: wsl_web
+    # host network: ROS 2 DDS, ESP32, MariaDB 모두 같은 네트워크 스택 공유
+    network_mode: host
+    env_file:
+      - .env
+    # .env 위에 명시적으로 덮어쓸 값들 (TZ 등 컨테이너 표준)
+    environment:
+      TZ: Asia/Seoul
+    depends_on:
+      db:
+        condition: service_healthy
+    # WSL2 host network에서 DNS 해석 실패 방지 (안전망)
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    restart: unless-stopped
+
+# ─────────────────────────────────────────────
+# Named Volume (영속 데이터)
+# ─────────────────────────────────────────────
+volumes:
+  mariadb_data:
+    driver: local

@@ -1,0 +1,154 @@
+# ═══════════════════════════════════════════════════════════════
+# robot_ws 통합 Docker Compose
+#
+# 실행:
+#   dev  : docker compose -f docker-compose.yml -f docker-compose.dev.yml  up -d [서비스...]
+#   prod : docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d [서비스...]
+#   개별 : docker compose -f docker-compose.yml up -d rc_robot uros
+#
+# 스크립트 이용:
+#   ./up-all.sh --unified          → dev 모드 전체
+#   ./up-all.sh --unified --prod   → prod 모드 전체
+# ═══════════════════════════════════════════════════════════════
+
+name: robot_ws
+
+services:
+
+  # ──────────────────────────────────────────────────────────
+  # 1. Gazebo 시뮬레이션 (NVIDIA GPU + ROS 2 Jazzy + GZ Harmonic)
+  # ──────────────────────────────────────────────────────────
+  gazebo:
+    build:
+      context: ./gazebo
+      dockerfile: Dockerfile
+    image: rc_gaze:jazzy-harmonic
+    container_name: rc_gaze_sim
+    network_mode: host
+    ipc: host
+    runtime: nvidia
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, compute, utility, graphics]
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - ROS_DOMAIN_ID=0
+      - TZ=Asia/Seoul
+      - QT_QPA_PLATFORM=offscreen
+      - GZ_PARTITION=rc_gaze
+    volumes:
+      - ~/robot_ws/src/rc_gaze:/root/robot_ws/src/rc_gaze:rw
+    stdin_open: true
+    tty: true
+    command: ["ros2", "launch", "rc_gaze", "gazebo_lane.launch.py"]
+
+  # ──────────────────────────────────────────────────────────
+  # 2. RC 로봇 패키지 (카메라 + ArUco 인식)
+  # ──────────────────────────────────────────────────────────
+  rc_robot:
+    build:
+      context: ./rc_robot_pkg
+      dockerfile: Dockerfile
+    image: rc_robot_pkg:jazzy
+    container_name: rc_robot_pkg
+    network_mode: host
+    ipc: host
+    environment:
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - ROS_DOMAIN_ID=0
+      - TZ=Asia/Seoul
+    volumes:
+      - ~/robot_ws/src/rc_robot_pkg:/root/robot_ws/src/rc_robot_pkg:rw
+    devices:
+      - /dev/video0:/dev/video0
+    stdin_open: true
+    tty: true
+    command: ["ros2", "launch", "rc_robot_pkg", "robot_combined.launch.py"]
+
+  # ──────────────────────────────────────────────────────────
+  # 3. micro-ROS Agent (ESP32 Wi-Fi UDP 8888 브릿지)
+  # ──────────────────────────────────────────────────────────
+  uros:
+    build:
+      context: ./uros
+      dockerfile: Dockerfile
+    image: micro_ros_agent:jazzy
+    container_name: micro_ros_agent
+    network_mode: host
+    ipc: host
+    environment:
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - ROS_DOMAIN_ID=0
+      - TZ=Asia/Seoul
+    volumes:
+      # 이미지에 소스 포함됨 (Docker Hub pull용) - 호스트 마운트 비활성화
+      # - ~/robot_ws/src/uros/micro-ROS-Agent:/root/uros_ws/src/micro-ROS-Agent:rw
+      # - ~/robot_ws/src/uros/drive_base:/root/uros_ws/src/drive_base:rw
+      # - ~/robot_ws/src/uros/micro_ros_msgs:/root/uros_ws/src/micro_ros_msgs:rw
+      # - uros_build:/root/uros_ws/build
+      # - uros_install:/root/uros_ws/install
+      - uros_log:/root/uros_ws/log
+    stdin_open: true
+    tty: true
+    # command는 Dockerfile CMD 사용: ros2 run micro_ros_agent micro_ros_agent udp4 --port 8888
+
+  # ──────────────────────────────────────────────────────────
+  # 4. MariaDB 11
+  # ──────────────────────────────────────────────────────────
+  db:
+    image: mariadb:11
+    container_name: wsl_mariadb
+    network_mode: host
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MARIADB_DATABASE:      ${MYSQL_DATABASE:-wsl_rdb}
+      MARIADB_USER:          ${MYSQL_USER:-wslmaster}
+      MARIADB_PASSWORD:      ${MYSQL_PASSWORD:-123}
+      TZ: Asia/Seoul
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────
+  # 5. Flask 관제 웹 (ROS 2 Jazzy 포함)
+  # ──────────────────────────────────────────────────────────
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    image: wsl-control-web:latest
+    container_name: wsl_web
+    network_mode: host
+    env_file:
+      - ./web/.env
+    environment:
+      TZ: Asia/Seoul
+    depends_on:
+      db:
+        condition: service_healthy
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    restart: unless-stopped
+
+# ──────────────────────────────────────────────────────────
+# Named Volumes
+# ──────────────────────────────────────────────────────────
+volumes:
+  uros_build:
+  uros_install:
+  uros_log:
+  mariadb_data:
+    driver: local

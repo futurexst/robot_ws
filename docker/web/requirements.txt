@@ -1,0 +1,25 @@
+# ─── Flask 본체 ───
+Flask==3.0.3
+Flask-SQLAlchemy==3.1.1
+
+# ─── DB 드라이버 (MariaDB/MySQL 공통, PyMySQL이 둘 다 지원) ───
+PyMySQL==1.1.1
+
+# ─── HTTP 클라이언트 (ESP32, 날씨 API) ───
+requests==2.32.3
+
+# ─── 시스템 모니터 ───
+# ros:jazzy-ros-base 이미지에 apt로 5.9.8이 미리 깔려있음 → 버전 완화로 충돌 회피
+psutil>=5.9.0
+
+# ─── RSS 뉴스 파싱 ───
+feedparser==6.0.11
+
+# ─── OpenCV (MJPEG 인코딩, headless = GUI 라이브러리 없음) ───
+opencv-python-headless==4.10.0.84
+
+# ─── 배포(prod) 전용 WSGI 서버 ───
+gunicorn==23.0.0
+
+# ─── ⚠ pip로 설치하지 않는 것들 (ros:jazzy-ros-base 이미지에 이미 포함) ───
+# rclpy, cv_bridge, sensor_msgs, std_msgs
