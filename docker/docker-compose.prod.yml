@@ -23,7 +23,7 @@ services:
         max-file: "3"
 
   rc_robot:
-    restart: always
+    image: kws86dockerhub/rc_robot_pkg:jazzy
     logging:
       driver: json-file
       options:

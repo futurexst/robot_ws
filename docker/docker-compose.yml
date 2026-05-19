@@ -65,8 +65,8 @@ services:
       - TZ=Asia/Seoul
     volumes:
       - ~/robot_ws/src/rc_robot_pkg:/root/robot_ws/src/rc_robot_pkg:rw
-    devices:
-      - /dev/video0:/dev/video0
+    #devices:
+    #  - /dev/video0:/dev/video0
     stdin_open: true
     tty: true
     command: ["ros2", "launch", "rc_robot_pkg", "robot_combined.launch.py"]
