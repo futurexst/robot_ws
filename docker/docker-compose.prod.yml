@@ -24,6 +24,7 @@ services:
 
   rc_robot:
     image: kws86dockerhub/rc_robot_pkg:jazzy
+    restart: always
     logging:
       driver: json-file
       options:
